@@ -1,8 +1,8 @@
 package ru.malov.labs.config;
 
-import org.postgresql.ds.PGSimpleDataSource;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 
-import javax.sql.DataSource;
 import java.io.IOException;
 import java.util.Properties;
 
@@ -36,13 +36,14 @@ public final class DatabaseConfig {
         return new DatabaseConfig(properties);
     }
 
-    public DataSource createDataSource() {
-        PGSimpleDataSource dataSource = new PGSimpleDataSource();
-        dataSource.setURL(url);
-        dataSource.setUser(user);
-        dataSource.setPassword(password);
-        dataSource.setConnectTimeout(5);
-        return dataSource;
+    public HikariDataSource createDataSource() {
+        HikariConfig config = new HikariConfig();
+        config.setJdbcUrl(url);
+        config.setUsername(user);
+        config.setPassword(password);
+        config.setMaximumPoolSize(5);
+        config.setConnectionTimeout(5000);
+        return new HikariDataSource(config);
     }
 
     public String getSchema() {

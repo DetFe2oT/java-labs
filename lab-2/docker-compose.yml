@@ -1,3 +1,5 @@
+name: database
+
 services:
   database:
     image: postgres:18

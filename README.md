@@ -45,14 +45,19 @@ java -jar target/lab-1-1.0.0-SNAPSHOT-fat.jar
 ## Лабораторная №2 — фильмы
 
 Вариант 6: `Movie` с полями `id` (`int`), `title` (`String`), `rating` (`double`).
-Базовая реализация на JDBC: без дополнительных HikariCP и Flyway/Liquibase.
+Репозиторий использует JDBC, пул соединений HikariCP и миграции Flyway.
+
+- **JDBC и драйвер PostgreSQL** выполняют SQL-запросы к базе.
+- **HikariCP** хранит пул соединений: после запроса соединение возвращается в пул для повторного использования.
+- **Flyway** применяет SQL-миграции и хранит историю изменений структуры базы.
+- **SLF4J** выводит сообщения приложения и используемых библиотек.
 
 ### Запуск PostgreSQL
 
 Все следующие команды выполняются из корня проекта. Требуются Docker и Docker Compose:
 
 ```bash
-docker compose -f infra/database/docker-compose.yml up -d --wait
+docker compose -f lab-2/docker-compose.yml up -d --wait
 ```
 
 Compose запускает PostgreSQL 18 на `localhost:5433`, создаёт БД `movie_lab`
@@ -68,13 +73,14 @@ java -jar lab-2/target/lab-2-1.0.0-SNAPSHOT-fat.jar
 
 Программа:
 
-1. Загружает настройки подключения и подключается к PostgreSQL через JDBC.
-2. Создаёт схему `movie_lab` и таблицу `movie`, если их ещё нет.
+1. Загружает настройки и создаёт пул соединений HikariCP.
+2. Flyway берёт соединение из пула, создаёт схему `movie_lab` и применяет миграцию таблицы `movie`.
 3. Создаёт демонстрационный фильм, показывает поиск по id, точному названию и весь список.
 4. Обновляет рейтинг с `8.5` до `9.0`, повторяет обновление с теми же данными.
 5. Дважды удаляет демонстрационный фильм, показывает `null` при поиске и `false` при обновлении удалённой записи.
+6. Закрывает пул соединений после демонстрации.
 
-Результаты выводятся в консоль. CSV-файлы во второй лабораторной не создаются.
+Результаты и сообщения Flyway выводятся в консоль через SLF4J. CSV-файлы во второй лабораторной не создаются.
 Демонстрационная запись удаляется; остальные фильмы сохраняются. Id назначает PostgreSQL:
 после удаления идентификаторы не используются повторно, поэтому при перезапуске они увеличиваются.
 
@@ -96,7 +102,7 @@ java -jar lab-2/target/lab-2-1.0.0-SNAPSHOT-fat.jar
 Остановить БД, сохранив данные:
 
 ```bash
-docker compose -f infra/database/docker-compose.yml down
+docker compose -f lab-2/docker-compose.yml down
 ```
 
 ### Код второй лабораторной
@@ -106,11 +112,16 @@ docker compose -f infra/database/docker-compose.yml down
 - `Main` — демонстрация всех методов репозитория.
 - `entity/MovieEntity` — данные фильма; до сохранения `id = null`.
 - `repository/MovieRepository` — контракт CRUD.
-- `repository/MovieRepositoryJdbc` — SQL, создание таблицы, работа с JDBC и закрытие ресурсов.
-- `config/DatabaseConfig` — чтение конфига и создание источника соединений.
+- `repository/MovieRepositoryJdbc` — SQL-запросы и работа с JDBC.
+- `config/DatabaseConfig` — чтение конфига и создание пула HikariCP.
+- `config/DatabaseMigrator` и `src/main/resources/db/migration/` — миграция Flyway.
 - `exception/MovieDatabaseException` — ошибки БД с сохранением исходной причины.
 
 `save` возвращает назначенный id. `findById` и `findByTitle` возвращают `null`, если записи нет,
 как требует условие. Если названия повторяются, поиск возвращает фильм с наименьшим id.
 `update` заменяет значения по id и возвращает `false` для отсутствующей записи.
 Повторный `deleteById` не вызывает ошибку. Все методы, кроме `save`, идемпотентны по данным таблицы.
+
+Для старой базы без истории Flyway при первом запуске создаётся базовая версия 0;
+миграция V1 сохраняет существующую таблицу `movie` и её записи. Flyway хранит
+историю миграций в таблице `movie_lab.flyway_schema_history`.

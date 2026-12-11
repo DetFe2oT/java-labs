@@ -21,23 +21,6 @@ public final class MovieRepositoryJdbc implements MovieRepository {
             throw new IllegalArgumentException("Укажите собственную схему из строчных латинских букв, цифр и _");
         }
         table = "\"" + schema + "\".movie";
-        initializeTable(schema);
-    }
-
-    private void initializeTable(String schema) {
-        try (var connection = dataSource.getConnection();
-             var statement = connection.createStatement()) {
-            statement.executeUpdate("CREATE SCHEMA IF NOT EXISTS \"" + schema + "\"");
-            statement.executeUpdate("""
-                    CREATE TABLE IF NOT EXISTS %s (
-                        id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-                        title TEXT NOT NULL CHECK (length(trim(title)) > 0),
-                        rating DOUBLE PRECISION NOT NULL
-                    )
-                    """.formatted(table));
-        } catch (SQLException exception) {
-            throw new MovieDatabaseException("Не удалось создать схему и таблицу " + table, exception);
-        }
     }
 
     @Override
